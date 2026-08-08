@@ -1,9 +1,10 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../../db/schema'
 import { listDrills } from '../../db/drillRepository'
 import type { DrillCategory } from '../../domain/types'
 import { DRILL_CATEGORIES } from '../../domain/types'
+import { groupByCategory } from '../../domain/drillGrouping'
 import { strings } from '../../strings'
 
 type DrillListScreenProps = {
@@ -25,6 +26,8 @@ export function DrillListScreen({ onSelect, onCreate }: DrillListScreenProps) {
       }),
     [search, category, showArchived],
   )
+
+  const groups = useMemo(() => groupByCategory(drills ?? []), [drills])
 
   return (
     <div>
@@ -70,23 +73,27 @@ export function DrillListScreen({ onSelect, onCreate }: DrillListScreenProps) {
 
       {drills?.length === 0 && <p className="empty-state">{strings.drills.noDrills}</p>}
 
-      <div className="row-list">
-        {drills?.map((drill) => (
-          <button
-            key={drill.id}
-            type="button"
-            className="row-list__item"
-            onClick={() => onSelect(drill.id)}
-          >
-            <span className="row-list__title">
-              {drill.isFavorite ? '★ ' : ''}
-              {drill.name}
-              {drill.isArchived && <span className="badge">{strings.drills.archived}</span>}
-            </span>
-            <span className="row-list__meta">{drill.category}</span>
-          </button>
-        ))}
-      </div>
+      {groups.map((group) => (
+        <section key={group.category} className="drill-group">
+          <h2 className="drill-group__heading">{group.label}</h2>
+          <div className="row-list">
+            {group.drills.map((drill) => (
+              <button
+                key={drill.id}
+                type="button"
+                className="row-list__item"
+                onClick={() => onSelect(drill.id)}
+              >
+                <span className="row-list__title">
+                  {drill.isFavorite ? '★ ' : ''}
+                  {drill.name}
+                  {drill.isArchived && <span className="badge">{strings.drills.archived}</span>}
+                </span>
+              </button>
+            ))}
+          </div>
+        </section>
+      ))}
     </div>
   )
 }
