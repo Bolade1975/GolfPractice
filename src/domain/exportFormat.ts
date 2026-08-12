@@ -1,6 +1,6 @@
-import type { Club, DrillDefinition, PracticeSession, Preferences } from './types'
+import type { Club, DrillDefinition, Note, PracticeSession, Preferences } from './types'
 
-export const EXPORT_FORMAT_VERSION = 1 as const
+export const EXPORT_FORMAT_VERSION = 2 as const
 
 export type GolfPracticeExport = {
   formatVersion: typeof EXPORT_FORMAT_VERSION
@@ -9,4 +9,5 @@ export type GolfPracticeExport = {
   drills: DrillDefinition[]
   practiceSessions: PracticeSession[]
   preferences: Preferences
+  notes: Note[]
 }

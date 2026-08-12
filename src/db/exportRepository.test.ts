@@ -7,6 +7,7 @@ import { buildImportPreview, resolveImportWrites, type ExistingData } from '../d
 import { getPreferences } from './preferencesRepository'
 import { startSessionDraft, completeSession } from './practiceSessionRepository'
 import { createCustomClub } from './clubRepository'
+import { createNote } from './notesRepository'
 
 async function existingDataFrom(db: GolfPracticeDB): Promise<ExistingData> {
   return {
@@ -14,6 +15,7 @@ async function existingDataFrom(db: GolfPracticeDB): Promise<ExistingData> {
     drills: await db.drills.toArray(),
     sessions: await db.practiceSessions.toArray(),
     preferences: await getPreferences(db),
+    notes: await db.notes.toArray(),
   }
 }
 
@@ -51,12 +53,19 @@ describe('exportRepository', () => {
     expect(await db.drills.count()).toBe(existing.drills.length)
   })
 
-  it('importing into a fresh DB (with a custom club/session) round-trips without loss', async () => {
+  it('importing into a fresh DB (with a custom club/session/note) round-trips without loss', async () => {
     const customClub = await createCustomClub(db, { name: 'Belly Putter' })
     const draft = await startSessionDraft(db, { drillId: 'putting-start-line-gate' })
     await completeSession(db, { ...draft, primaryResult: 17, secondaryResults: [] })
+    await createNote(db, {
+      date: '2026-01-02',
+      category: 'putting',
+      source: 'ownNote',
+      text: 'Keep it smooth.',
+    })
 
     const exported = await exportAllData(db)
+    expect(exported.notes).toHaveLength(1)
 
     const freshDb = new GolfPracticeDB(`test-export-fresh-${Math.random()}`)
     const existing = await existingDataFrom(freshDb)
@@ -67,11 +76,15 @@ describe('exportRepository', () => {
     expect(result.imported.clubs).toBe(exported.clubs.length)
     expect(result.imported.drills).toBe(exported.drills.length)
     expect(result.imported.practiceSessions).toBe(1)
+    expect(result.imported.notes).toBe(1)
 
     const importedClubs = await freshDb.clubs.toArray()
     expect(importedClubs.find((c) => c.name === 'Belly Putter')).toBeDefined()
     // Reference from db.clubs.count() sanity — not strictly asserting custom club id here.
     expect(customClub.name).toBe('Belly Putter')
+
+    const importedNotes = await freshDb.notes.toArray()
+    expect(importedNotes.find((n) => n.text === 'Keep it smooth.')).toBeDefined()
   })
 
   it('a forced failure mid-transaction leaves the DB completely unchanged', async () => {

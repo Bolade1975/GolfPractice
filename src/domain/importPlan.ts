@@ -1,12 +1,12 @@
 import { generateId } from './id'
 import type { GolfPracticeExport } from './exportFormat'
-import type { Club, DrillDefinition, PracticeSession, Preferences } from './types'
+import type { Club, DrillDefinition, Note, PracticeSession, Preferences } from './types'
 
 export type RecordDiff = 'new' | 'exactMatch' | 'conflict'
 
 export type ImportPreview = {
   perTable: Record<
-    'clubs' | 'drills' | 'practiceSessions',
+    'clubs' | 'drills' | 'practiceSessions' | 'notes',
     { new: number; exactMatch: number; conflict: number }
   >
   preferencesDiff: RecordDiff
@@ -19,6 +19,7 @@ export type ExistingData = {
   drills: DrillDefinition[]
   sessions: PracticeSession[]
   preferences: Preferences
+  notes: Note[]
 }
 
 /** Records with a defaultKey are matched by that key (so a default record
@@ -76,6 +77,7 @@ export function buildImportPreview(
   const clubDiffs = classify(existing.clubs, incoming.clubs).diffs
   const drillDiffs = classify(existing.drills, incoming.drills).diffs
   const sessionDiffs = classify(existing.sessions, incoming.practiceSessions).diffs
+  const noteDiffs = classify(existing.notes, incoming.notes).diffs
 
   const preferencesDiff: RecordDiff = deepEqualIgnoringId(
     existing.preferences as unknown as Record<string, unknown>,
@@ -89,6 +91,7 @@ export function buildImportPreview(
       clubs: tallyDiffs(clubDiffs),
       drills: tallyDiffs(drillDiffs),
       practiceSessions: tallyDiffs(sessionDiffs),
+      notes: tallyDiffs(noteDiffs),
     },
     preferencesDiff,
   }
@@ -98,6 +101,7 @@ type ResolvedWrites = {
   clubsToWrite: Club[]
   drillsToWrite: DrillDefinition[]
   sessionsToWrite: PracticeSession[]
+  notesToWrite: Note[]
   preferencesToWrite?: Preferences
 }
 
@@ -215,6 +219,12 @@ export function resolveImportWrites(
     }
   })
 
+  // Notes have no defaultKey concept and no foreign keys reference them, so
+  // no remapping cascade is needed for or from them — identity is simply by
+  // id, same conflict/exactMatch/copyAsNew handling as the other tables.
+  const noteResult = resolveTable(existing.notes, incoming.notes, policy)
+  const notesToWrite = noteResult.toWrite
+
   const preferencesToWrite: Preferences | undefined = deepEqualIgnoringId(
     existing.preferences as unknown as Record<string, unknown>,
     incoming.preferences as unknown as Record<string, unknown>,
@@ -234,6 +244,7 @@ export function resolveImportWrites(
       clubsToWrite: clubResult.toWrite,
       drillsToWrite,
       sessionsToWrite,
+      notesToWrite,
       ...(preferencesToWrite !== undefined ? { preferencesToWrite } : {}),
     },
   }

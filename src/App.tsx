@@ -5,7 +5,7 @@ import { PracticeSection } from './screens/practice/PracticeSection'
 import { DrillsSection } from './screens/drills/DrillsSection'
 import { HistorySection } from './screens/history/HistorySection'
 import { ProgressSection } from './screens/progress/ProgressSection'
-import { SettingsSection } from './screens/settings/SettingsSection'
+import { MoreSection } from './screens/more/MoreSection'
 import { strings } from './strings'
 
 function ActiveScreen({ tab }: { tab: TabId }) {
@@ -18,8 +18,8 @@ function ActiveScreen({ tab }: { tab: TabId }) {
       return <HistorySection />
     case 'progress':
       return <ProgressSection />
-    case 'settings':
-      return <SettingsSection />
+    case 'more':
+      return <MoreSection />
   }
 }
 

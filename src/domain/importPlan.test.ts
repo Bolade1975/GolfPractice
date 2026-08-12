@@ -5,7 +5,7 @@ import {
   resolveImportWrites,
   type ExistingData,
 } from './importPlan'
-import type { Club, DrillDefinition, PracticeSession, Preferences } from './types'
+import type { Club, DrillDefinition, Note, PracticeSession, Preferences } from './types'
 
 const now = '2026-01-01T00:00:00.000Z'
 
@@ -90,6 +90,19 @@ function session(overrides: Partial<PracticeSession>): PracticeSession {
   }
 }
 
+function note(overrides: Partial<Note>): Note {
+  return {
+    id: 'n1',
+    date: '2026-01-01',
+    category: 'putting',
+    source: 'ownNote',
+    text: 'Note text',
+    createdAt: now,
+    updatedAt: now,
+    ...overrides,
+  }
+}
+
 function preferences(overrides: Partial<Preferences> = {}): Preferences {
   return {
     id: 'singleton',
@@ -122,9 +135,10 @@ describe('buildImportPreview', () => {
       drills: [],
       sessions: [],
       preferences: preferences(),
+      notes: [],
     }
     const incoming = {
-      formatVersion: 1 as const,
+      formatVersion: 2 as const,
       exportedAt: now,
       clubs: [
         existingClub, // exact match
@@ -134,6 +148,7 @@ describe('buildImportPreview', () => {
       drills: [],
       practiceSessions: [],
       preferences: preferences(),
+      notes: [],
     }
     const preview = buildImportPreview(existing, incoming)
     // c1 appears twice in incoming with same identity id:c1 - last one wins in the diffs map,
@@ -143,6 +158,33 @@ describe('buildImportPreview', () => {
         preview.perTable.clubs.exactMatch +
         preview.perTable.clubs.conflict,
     ).toBe(2)
+  })
+
+  it('classifies notes new/exactMatch/conflict correctly', () => {
+    const existingNote = note({ id: 'n1', text: 'Original' })
+    const existing: ExistingData = {
+      clubs: [],
+      drills: [],
+      sessions: [],
+      preferences: preferences(),
+      notes: [existingNote],
+    }
+    const incoming = {
+      formatVersion: 2 as const,
+      exportedAt: now,
+      clubs: [],
+      drills: [],
+      practiceSessions: [],
+      preferences: preferences(),
+      notes: [
+        existingNote, // exact match
+        note({ id: 'n2', text: 'New note' }), // new
+        note({ id: 'n1', text: 'Edited elsewhere' }), // conflict
+      ],
+    }
+    const preview = buildImportPreview(existing, incoming)
+    expect(preview.perTable.notes.new).toBe(1)
+    expect(preview.perTable.notes.conflict).toBe(1)
   })
 })
 
@@ -159,6 +201,7 @@ describe('resolveImportWrites', () => {
       drills: [existingDrill],
       sessions: [],
       preferences: preferences(),
+      notes: [],
     }
 
     const incomingClub = club({ id: 'local-putter', name: 'Renamed Putter' }) // conflict, same id
@@ -170,12 +213,13 @@ describe('resolveImportWrites', () => {
     const incomingSession = session({ id: 's1', drillId: 'local-drill' })
 
     const incoming = {
-      formatVersion: 1 as const,
+      formatVersion: 2 as const,
       exportedAt: now,
       clubs: [incomingClub],
       drills: [incomingDrill],
       practiceSessions: [incomingSession],
       preferences: preferences(),
+      notes: [],
     }
 
     const result = resolveImportWrites(existing, incoming, 'copyAsNew')
@@ -203,6 +247,7 @@ describe('resolveImportWrites', () => {
       drills: [existingDrill],
       sessions: [],
       preferences: preferences(),
+      notes: [],
     }
     const incomingDrill = drill({
       id: 'incoming-drill-id',
@@ -211,12 +256,13 @@ describe('resolveImportWrites', () => {
     }) // exactMatch via defaultKey identity
     const incomingSession = session({ id: 's1', drillId: 'incoming-drill-id' })
     const incoming = {
-      formatVersion: 1 as const,
+      formatVersion: 2 as const,
       exportedAt: now,
       clubs: [],
       drills: [incomingDrill],
       practiceSessions: [incomingSession],
       preferences: preferences(),
+      notes: [],
     }
 
     const result = resolveImportWrites(existing, incoming, 'skip')
@@ -233,15 +279,17 @@ describe('resolveImportWrites', () => {
       drills: [],
       sessions: [],
       preferences: preferences(),
+      notes: [],
     }
     const incomingSession = session({ id: 's1', drillId: 'ghost-drill' })
     const incoming = {
-      formatVersion: 1 as const,
+      formatVersion: 2 as const,
       exportedAt: now,
       clubs: [],
       drills: [], // no drill at all, incoming or existing
       practiceSessions: [incomingSession],
       preferences: preferences(),
+      notes: [],
     }
     const result = resolveImportWrites(existing, incoming, 'skip')
     expect(result.ok).toBe(false)
@@ -254,15 +302,17 @@ describe('resolveImportWrites', () => {
       drills: [],
       sessions: [],
       preferences: preferences(),
+      notes: [],
     }
     const incomingClub = club({ id: 'local-putter', name: 'Renamed Putter' })
     const incoming = {
-      formatVersion: 1 as const,
+      formatVersion: 2 as const,
       exportedAt: now,
       clubs: [incomingClub],
       drills: [],
       practiceSessions: [],
       preferences: preferences(),
+      notes: [],
     }
     const result = resolveImportWrites(existing, incoming, 'replace')
     expect(result.ok).toBe(true)
@@ -270,5 +320,110 @@ describe('resolveImportWrites', () => {
     expect(result.writes.clubsToWrite).toHaveLength(1)
     expect(result.writes.clubsToWrite[0]!.id).toBe('local-putter')
     expect(result.writes.clubsToWrite[0]!.name).toBe('Renamed Putter')
+  })
+
+  it('notes: same-id conflict is skipped under the skip policy', () => {
+    const existingNote = note({ id: 'n1', text: 'Local text' })
+    const existing: ExistingData = {
+      clubs: [],
+      drills: [],
+      sessions: [],
+      preferences: preferences(),
+      notes: [existingNote],
+    }
+    const incomingNote = note({ id: 'n1', text: 'Imported text' })
+    const incoming = {
+      formatVersion: 2 as const,
+      exportedAt: now,
+      clubs: [],
+      drills: [],
+      practiceSessions: [],
+      preferences: preferences(),
+      notes: [incomingNote],
+    }
+    const result = resolveImportWrites(existing, incoming, 'skip')
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+    expect(result.writes.notesToWrite).toHaveLength(0)
+  })
+
+  it('notes: copyAsNew generates a fresh id with no defaultKey/isCustom cascade needed', () => {
+    const existingNote = note({ id: 'n1', text: 'Local text' })
+    const existing: ExistingData = {
+      clubs: [],
+      drills: [],
+      sessions: [],
+      preferences: preferences(),
+      notes: [existingNote],
+    }
+    const incomingNote = note({ id: 'n1', text: 'Imported text' })
+    const incoming = {
+      formatVersion: 2 as const,
+      exportedAt: now,
+      clubs: [],
+      drills: [],
+      practiceSessions: [],
+      preferences: preferences(),
+      notes: [incomingNote],
+    }
+    const result = resolveImportWrites(existing, incoming, 'copyAsNew')
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+    expect(result.writes.notesToWrite).toHaveLength(1)
+    const newNote = result.writes.notesToWrite[0]!
+    expect(newNote.id).not.toBe('n1')
+    expect(newNote.text).toBe('Imported text')
+  })
+
+  it('notes: replace overwrites content at the existing id', () => {
+    const existingNote = note({ id: 'n1', text: 'Local text' })
+    const existing: ExistingData = {
+      clubs: [],
+      drills: [],
+      sessions: [],
+      preferences: preferences(),
+      notes: [existingNote],
+    }
+    const incomingNote = note({ id: 'n1', text: 'Imported text' })
+    const incoming = {
+      formatVersion: 2 as const,
+      exportedAt: now,
+      clubs: [],
+      drills: [],
+      practiceSessions: [],
+      preferences: preferences(),
+      notes: [incomingNote],
+    }
+    const result = resolveImportWrites(existing, incoming, 'replace')
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+    expect(result.writes.notesToWrite).toHaveLength(1)
+    expect(result.writes.notesToWrite[0]!.id).toBe('n1')
+    expect(result.writes.notesToWrite[0]!.text).toBe('Imported text')
+  })
+
+  it('notes: a new note is written as-is', () => {
+    const existing: ExistingData = {
+      clubs: [],
+      drills: [],
+      sessions: [],
+      preferences: preferences(),
+      notes: [],
+    }
+    const incomingNote = note({ id: 'n1', text: 'Brand new' })
+    const incoming = {
+      formatVersion: 2 as const,
+      exportedAt: now,
+      clubs: [],
+      drills: [],
+      practiceSessions: [],
+      preferences: preferences(),
+      notes: [incomingNote],
+    }
+    const result = resolveImportWrites(existing, incoming, 'skip')
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+    expect(result.writes.notesToWrite).toHaveLength(1)
+    expect(result.writes.notesToWrite[0]!.id).toBe('n1')
   })
 })

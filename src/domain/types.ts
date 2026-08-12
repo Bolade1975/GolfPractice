@@ -229,3 +229,47 @@ export const DRILL_TAGS = [
   'Warm-up',
 ] as const
 export type DrillTag = (typeof DRILL_TAGS)[number]
+
+// --- Notes --------------------------------------------------------------
+// Deliberately NOT linked to PracticeSession in any way (no sessionId, no
+// cross-references) — keeps the existing session model untouched.
+
+export type NoteCategory =
+  | 'driver'
+  | 'fairwayWoods'
+  | 'hybrids'
+  | 'irons'
+  | 'wedges'
+  | 'pitching'
+  | 'chipping'
+  | 'bunker'
+  | 'putting'
+  | 'courseManagement'
+  | 'mentalGame'
+  | 'other'
+export type NoteSource = 'proInput' | 'proFeedback' | 'ownNote'
+export type Note = {
+  id: string
+  date: string // ISO date, editable, defaults to today at creation
+  category: NoteCategory
+  source: NoteSource
+  title?: string
+  text: string
+  createdAt: string
+  updatedAt: string
+}
+export const NOTE_CATEGORIES: readonly NoteCategory[] = [
+  'driver',
+  'fairwayWoods',
+  'hybrids',
+  'irons',
+  'wedges',
+  'pitching',
+  'chipping',
+  'bunker',
+  'putting',
+  'courseManagement',
+  'mentalGame',
+  'other',
+]
+export const NOTE_SOURCES: readonly NoteSource[] = ['proInput', 'proFeedback', 'ownNote']

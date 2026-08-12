@@ -18,7 +18,23 @@ function validFile() {
     ],
     practiceSessions: [{ id: 's1', drillId: 'd1', primaryResult: 5, snapshot: {} }],
     preferences: { id: 'singleton', defaultDistanceUnit: 'metres', defaultProximityUnit: 'metres' },
+    notes: [
+      {
+        id: 'n1',
+        date: '2026-01-01',
+        category: 'putting',
+        source: 'ownNote',
+        text: 'Some note text',
+      },
+    ],
   }
+}
+
+/** A genuine v1-shaped file: no `notes` key at all. */
+function validV1File() {
+  const file = validFile() as Record<string, unknown>
+  delete file.notes
+  return { ...file, formatVersion: 1 }
 }
 
 describe('validateExportFile', () => {
@@ -71,5 +87,26 @@ describe('validateExportFile', () => {
     delete file.clubs
     const result = validateExportFile(file)
     expect(result.valid).toBe(false)
+  })
+
+  it('rejects a note with an invalid category', () => {
+    const file = validFile()
+    file.notes[0]!.category = 'not-a-category'
+    const result = validateExportFile(file)
+    expect(result.valid).toBe(false)
+  })
+
+  it('rejects a note with an invalid source', () => {
+    const file = validFile()
+    file.notes[0]!.source = 'not-a-source'
+    const result = validateExportFile(file)
+    expect(result.valid).toBe(false)
+  })
+
+  it('accepts a genuine v1-shaped file (no notes key) and treats it as zero notes', () => {
+    const result = validateExportFile(validV1File())
+    expect(result.valid).toBe(true)
+    if (!result.valid) return
+    expect(result.data.notes).toEqual([])
   })
 })

@@ -1,5 +1,10 @@
-import { EXPORT_FORMAT_VERSION, type GolfPracticeExport } from './exportFormat'
-import { DRILL_CATEGORIES } from './types'
+import type { GolfPracticeExport } from './exportFormat'
+import { DRILL_CATEGORIES, NOTE_CATEGORIES, NOTE_SOURCES } from './types'
+
+// Backups written before notes existed carry formatVersion 1 and have no
+// `notes` key at all. Both 1 and 2 are accepted so old backups remain
+// importable; a v1 file is treated as having zero notes (see below).
+const SUPPORTED_FORMAT_VERSIONS = [1, 2] as const
 
 export type ValidationResult =
   { valid: true; data: GolfPracticeExport } | { valid: false; errors: string[] }
@@ -52,6 +57,22 @@ function validateDrill(d: unknown, index: number, errors: string[]): void {
   }
 }
 
+function validateNote(n: unknown, index: number, errors: string[]): void {
+  if (!isRecord(n)) {
+    errors.push(`notes[${index}]: not an object`)
+    return
+  }
+  if (!isString(n.id)) errors.push(`notes[${index}]: missing/invalid id`)
+  if (!isString(n.date)) errors.push(`notes[${index}]: missing/invalid date`)
+  if (!NOTE_CATEGORIES.includes(n.category as (typeof NOTE_CATEGORIES)[number])) {
+    errors.push(`notes[${index}]: invalid category`)
+  }
+  if (!NOTE_SOURCES.includes(n.source as (typeof NOTE_SOURCES)[number])) {
+    errors.push(`notes[${index}]: invalid source`)
+  }
+  if (!isString(n.text)) errors.push(`notes[${index}]: missing/invalid text`)
+}
+
 function validateSession(
   s: unknown,
   index: number,
@@ -86,9 +107,13 @@ export function validateExportFile(raw: unknown): ValidationResult {
     return { valid: false, errors: ['File is not a valid JSON object.'] }
   }
 
-  if (raw.formatVersion !== EXPORT_FORMAT_VERSION) {
+  const formatVersion = raw.formatVersion
+  const isSupportedVersion = SUPPORTED_FORMAT_VERSIONS.includes(
+    formatVersion as (typeof SUPPORTED_FORMAT_VERSIONS)[number],
+  )
+  if (!isSupportedVersion) {
     errors.push(
-      `Unsupported formatVersion: ${String(raw.formatVersion)} (expected ${EXPORT_FORMAT_VERSION})`,
+      `Unsupported formatVersion: ${String(formatVersion)} (expected one of ${SUPPORTED_FORMAT_VERSIONS.join(', ')})`,
     )
     // Version mismatch makes the rest of the structural checks unreliable —
     // stop here rather than cascading confusing errors.
@@ -100,6 +125,11 @@ export function validateExportFile(raw: unknown): ValidationResult {
   if (!Array.isArray(raw.drills)) errors.push('Missing/invalid drills array')
   if (!Array.isArray(raw.practiceSessions)) errors.push('Missing/invalid practiceSessions array')
   if (!isRecord(raw.preferences)) errors.push('Missing/invalid preferences object')
+  // A v1 file has no `notes` key at all — that's expected, not an error.
+  // Only validate the shape when a notes array is actually present.
+  if (raw.notes !== undefined && !Array.isArray(raw.notes)) {
+    errors.push('Invalid notes array')
+  }
 
   if (errors.length > 0) {
     return { valid: false, errors }
@@ -108,9 +138,11 @@ export function validateExportFile(raw: unknown): ValidationResult {
   const clubs = raw.clubs as unknown[]
   const drills = raw.drills as unknown[]
   const sessions = raw.practiceSessions as unknown[]
+  const notes = (raw.notes as unknown[] | undefined) ?? []
 
   clubs.forEach((c, i) => validateClub(c, i, errors))
   drills.forEach((d, i) => validateDrill(d, i, errors))
+  notes.forEach((n, i) => validateNote(n, i, errors))
 
   const drillIds = new Set(
     drills
@@ -124,5 +156,12 @@ export function validateExportFile(raw: unknown): ValidationResult {
     return { valid: false, errors }
   }
 
-  return { valid: true, data: raw as unknown as GolfPracticeExport }
+  // A v1 file (no `notes` key) is treated as zero notes to import — every
+  // downstream consumer always sees an array, never undefined.
+  const data: GolfPracticeExport = {
+    ...(raw as unknown as GolfPracticeExport),
+    notes: notes as GolfPracticeExport['notes'],
+  }
+
+  return { valid: true, data }
 }

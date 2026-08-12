@@ -22,21 +22,19 @@ export function HistoryListScreen({ onSelect }: HistoryListScreenProps) {
       <div className="row-list">
         {sessions?.map((session) => {
           const achieved = computeGoalAchieved(session)
+          const variantName = session.snapshot.selectedVariant?.name
           return (
-            <div key={session.id} className="row-list__item" style={{ cursor: 'default' }}>
-              <button
-                type="button"
-                onClick={() => onSelect(session.id)}
-                style={{
-                  background: 'none',
-                  border: 'none',
-                  textAlign: 'left',
-                  flex: 1,
-                  cursor: 'pointer',
-                }}
-              >
-                <span className="row-list__title">
-                  {session.snapshot.drillName}
+            <div
+              key={session.id}
+              className="row-list__item row-list__item--compact"
+              style={{ cursor: 'default' }}
+            >
+              <button type="button" onClick={() => onSelect(session.id)} className="row-list__link">
+                <span className="row-list__title-row">
+                  <span className="row-list__title row-list__title--truncate">
+                    {session.snapshot.drillName}
+                  </span>
+                  {variantName && <span className="row-list__variant">({variantName})</span>}
                   {session.excludedFromStats && (
                     <span className="badge">{strings.history.excludedBadge}</span>
                   )}
@@ -47,10 +45,15 @@ export function HistoryListScreen({ onSelect }: HistoryListScreenProps) {
                   {session.date} · {session.primaryResult} {session.snapshot.primaryMetric.unit}
                 </span>
               </button>
-              <div className="button-row">
+              <div className="button-row button-row--compact">
                 <button
                   type="button"
                   className="button button--small"
+                  aria-label={
+                    session.excludedFromStats
+                      ? strings.history.includeAriaLabel
+                      : strings.history.excludeAriaLabel
+                  }
                   onClick={() => setSessionExcluded(db, session.id, !session.excludedFromStats)}
                 >
                   {session.excludedFromStats ? strings.history.include : strings.history.exclude}
@@ -59,6 +62,7 @@ export function HistoryListScreen({ onSelect }: HistoryListScreenProps) {
                   <button
                     type="button"
                     className="button button--small button--danger"
+                    aria-label={strings.history.deleteAriaLabel}
                     onClick={async () => {
                       await deleteSession(db, session.id)
                       setConfirm(null)
@@ -70,6 +74,7 @@ export function HistoryListScreen({ onSelect }: HistoryListScreenProps) {
                   <button
                     type="button"
                     className="button button--small button--danger"
+                    aria-label={strings.history.deleteAriaLabel}
                     onClick={() => setConfirm({ sessionId: session.id })}
                   >
                     {strings.history.delete}

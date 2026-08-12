@@ -61,6 +61,7 @@ export function SettingsSection() {
       drills: await db.drills.toArray(),
       sessions: await db.practiceSessions.toArray(),
       preferences: await getPreferences(db),
+      notes: await db.notes.toArray(),
     }
     const preview = buildImportPreview(existing, validation.data)
     setImportStage({ step: 'preview', data: validation.data, preview })
@@ -73,6 +74,7 @@ export function SettingsSection() {
       drills: await db.drills.toArray(),
       sessions: await db.practiceSessions.toArray(),
       preferences: await getPreferences(db),
+      notes: await db.notes.toArray(),
     }
     const plan = resolveImportWrites(existing, importStage.data, policy)
     if (!plan.ok) {
@@ -87,7 +89,8 @@ export function SettingsSection() {
     importStage.step === 'preview'
       ? importStage.preview.perTable.clubs.conflict +
         importStage.preview.perTable.drills.conflict +
-        importStage.preview.perTable.practiceSessions.conflict
+        importStage.preview.perTable.practiceSessions.conflict +
+        importStage.preview.perTable.notes.conflict
       : 0
 
   return (
@@ -181,6 +184,11 @@ export function SettingsSection() {
             Sessions: {importStage.preview.perTable.practiceSessions.new} new /{' '}
             {importStage.preview.perTable.practiceSessions.exactMatch} match /{' '}
             {importStage.preview.perTable.practiceSessions.conflict} conflict
+          </p>
+          <p className="row-list__meta">
+            Notes: {importStage.preview.perTable.notes.new} new /{' '}
+            {importStage.preview.perTable.notes.exactMatch} match /{' '}
+            {importStage.preview.perTable.notes.conflict} conflict
           </p>
 
           {totalConflicts > 0 && (

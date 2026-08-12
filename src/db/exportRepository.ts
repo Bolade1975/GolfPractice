@@ -4,11 +4,12 @@ import { EXPORT_FORMAT_VERSION, type GolfPracticeExport } from '../domain/export
 import type { ResolveImportResult } from '../domain/importPlan'
 
 export async function exportAllData(db: GolfPracticeDB): Promise<GolfPracticeExport> {
-  const [clubs, drills, practiceSessions, preferences] = await Promise.all([
+  const [clubs, drills, practiceSessions, preferences, notes] = await Promise.all([
     db.clubs.toArray(),
     db.drills.toArray(),
     db.practiceSessions.toArray(),
     getPreferences(db),
+    db.notes.toArray(),
   ])
   return {
     formatVersion: EXPORT_FORMAT_VERSION,
@@ -17,6 +18,7 @@ export async function exportAllData(db: GolfPracticeDB): Promise<GolfPracticeExp
     drills,
     practiceSessions,
     preferences,
+    notes,
   }
 }
 
@@ -35,17 +37,20 @@ export async function importData(
     db.drills,
     db.practiceSessions,
     db.preferences,
+    db.notes,
     async () => {
       if (writes.clubsToWrite.length > 0) await db.clubs.bulkPut(writes.clubsToWrite)
       if (writes.drillsToWrite.length > 0) await db.drills.bulkPut(writes.drillsToWrite)
       if (writes.sessionsToWrite.length > 0)
         await db.practiceSessions.bulkPut(writes.sessionsToWrite)
+      if (writes.notesToWrite.length > 0) await db.notes.bulkPut(writes.notesToWrite)
       if (writes.preferencesToWrite) await db.preferences.put(writes.preferencesToWrite)
       return {
         imported: {
           clubs: writes.clubsToWrite.length,
           drills: writes.drillsToWrite.length,
           practiceSessions: writes.sessionsToWrite.length,
+          notes: writes.notesToWrite.length,
           preferences: writes.preferencesToWrite ? 1 : 0,
         },
       }
